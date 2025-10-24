@@ -55,11 +55,11 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Home View (Scripture & Location Focused)
+// MARK: - Home View (Simplified)
 struct HomeView: View {
     @Environment(SermonStore.self) private var sermonStore
-    @State private var dailyScripture: InspiringScripture = InspiringScripture.random()
-    @State private var isRefreshing = false
+    @State private var showAllSermons = false
+    @State private var selectedTab = 0
 
     var body: some View {
         NavigationStack {
@@ -69,7 +69,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("My Sermon Notes")
                             .font(.system(size: 34, weight: .bold))
-                        Text("\(sermonStore.sermons.count) sermons across \(sermonStore.scriptureGroups.count) scriptures")
+                        Text("\(sermonStore.sermons.count) sermons")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -77,74 +77,22 @@ struct HomeView: View {
                     .padding(.horizontal)
                     .padding(.top, 20)
 
-                    // By Scripture Section
+                    // Recent Sermons
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
-                            Image(systemName: "book.fill")
-                                .foregroundColor(.purple)
-                            Text("By Scripture")
+                            Text("Recent")
                                 .font(.title2)
                                 .fontWeight(.semibold)
                             Spacer()
-                            NavigationLink(destination: AllScripturesView()) {
+                            Button(action: {
+                                showAllSermons = true
+                            }) {
                                 Text("View All")
                                     .font(.subheadline)
                                     .foregroundColor(.purple)
                             }
                         }
                         .padding(.horizontal)
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                ForEach(sermonStore.scriptureGroups.prefix(5), id: \.scripture) { group in
-                                    NavigationLink(destination: ScriptureDetailView(scripture: group.scripture)) {
-                                        ScriptureCard(scripture: group.scripture, count: group.count)
-                                    }
-                                    .buttonStyle(PlainButtonStyle())
-                                }
-                            }
-                            .padding(.horizontal)
-                        }
-                    }
-
-                    // By Location Section
-                    if !sermonStore.locationGroups.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Image(systemName: "mappin.circle.fill")
-                                    .foregroundColor(.blue)
-                                Text("By Location")
-                                    .font(.title2)
-                                    .fontWeight(.semibold)
-                                Spacer()
-                                NavigationLink(destination: AllLocationsView()) {
-                                    Text("View All")
-                                        .font(.subheadline)
-                                        .foregroundColor(.blue)
-                                }
-                            }
-                            .padding(.horizontal)
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(sermonStore.locationGroups.prefix(5), id: \.location) { group in
-                                        NavigationLink(destination: LocationDetailView(location: group.location)) {
-                                            LocationCard(location: group.location, count: group.count)
-                                        }
-                                        .buttonStyle(PlainButtonStyle())
-                                    }
-                                }
-                                .padding(.horizontal)
-                            }
-                        }
-                    }
-
-                    // Recent Sermons
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Recent")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                            .padding(.horizontal)
 
                         ForEach(sermonStore.sermons.prefix(3)) { sermon in
                             NavigationLink(destination: SermonDetailView(sermon: sermon)) {
@@ -155,29 +103,146 @@ struct HomeView: View {
                         }
                     }
 
-                    // Add enough space to push scripture below initial viewport
-                    Spacer(minLength: 200)
+                    // Browse Entry Point Carousel
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Browse")
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal)
 
-                    // Scripture at bottom - below the fold
-                    VStack(spacing: 8) {
-                        Text(dailyScripture.reference)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(Color(hex: "666666"))
-                        Text(dailyScripture.text)
-                            .font(.system(size: 14))
-                            .multilineTextAlignment(.center)
-                            .foregroundColor(Color(hex: "666666"))
-                            .lineLimit(nil)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 16) {
+                                BrowseEntryCard(
+                                    title: "By Scripture",
+                                    icon: "book.fill",
+                                    color: .purple,
+                                    count: sermonStore.bookGroups.count,
+                                    imageSeed: "scripture"
+                                ) {
+                                    selectedTab = 2 // Switch to Browse tab
+                                }
+
+                                BrowseEntryCard(
+                                    title: "By Location",
+                                    icon: "mappin.circle.fill",
+                                    color: .blue,
+                                    count: sermonStore.locationGroups.count,
+                                    imageSeed: "location"
+                                ) {
+                                    selectedTab = 2 // Switch to Browse tab
+                                }
+                            }
+                            .padding(.horizontal)
+                        }
                     }
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(Color.clear)
 
-                    Spacer(minLength: 100) // Extra space after scripture
+                    Spacer(minLength: 40)
                 }
             }
-            .onAppear {
-                dailyScripture = InspiringScripture.random()
+            .sheet(isPresented: $showAllSermons) {
+                AllSermonsSheet()
+            }
+        }
+    }
+}
+
+// MARK: - Browse Entry Card
+struct BrowseEntryCard: View {
+    let title: String
+    let icon: String
+    let color: Color
+    let count: Int
+    let imageSeed: String
+    let action: () -> Void
+
+    var thumbnailURL: URL? {
+        URL(string: "https://source.unsplash.com/100x100/?church,\(imageSeed)&seed=\(imageSeed.hashValue)")
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                // Thumbnail on left
+                AsyncImage(url: thumbnailURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 60, height: 60)
+                            .clipped()
+                            .cornerRadius(8)
+                    default:
+                        Rectangle()
+                            .fill(color.opacity(0.2))
+                            .frame(width: 60, height: 60)
+                            .cornerRadius(8)
+                            .overlay(
+                                Image(systemName: icon)
+                                    .foregroundColor(color)
+                            )
+                    }
+                }
+
+                // Content on right
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Image(systemName: icon)
+                            .foregroundColor(color)
+                            .font(.caption)
+                        Text(title)
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                    }
+                    Text("\(count) \(count == 1 ? "category" : "categories")")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                Spacer()
+            }
+            .padding()
+            .frame(width: 220)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.secondary.opacity(0.05))
+            )
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+}
+
+// MARK: - All Sermons Sheet
+struct AllSermonsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(SermonStore.self) private var sermonStore
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    ForEach(sermonStore.sermons) { sermon in
+                        NavigationLink(destination: SermonDetailView(sermon: sermon)) {
+                            CompactSermonRow(sermon: sermon)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle("All Sermons")
+            .toolbar {
+                ToolbarItem(placement: {
+                    #if os(iOS)
+                    return .navigationBarTrailing
+                    #else
+                    return .automatic
+                    #endif
+                }()) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
             }
         }
     }
