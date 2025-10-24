@@ -59,88 +59,123 @@ struct ContentView: View {
 struct HomeView: View {
     @Environment(SermonStore.self) private var sermonStore
     @State private var showAllSermons = false
-    @State private var selectedTab = 0
+    @State private var showScriptureSermons = false
+    @State private var showLocationSermons = false
+    @State private var dailyScripture = "For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life. - John 3:16"
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Header
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("My Sermon Notes")
-                            .font(.system(size: 34, weight: .bold))
-                        Text("\(sermonStore.sermons.count) sermons")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .padding(.top, 20)
+            VStack(spacing: 0) {
+                // Sticky Header
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("My Sermon Notes")
+                        .font(.system(size: 34, weight: .bold))
+                    Text("\(sermonStore.sermons.count) sermons")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 16)
+                #if os(macOS)
+                .background(Color(NSColor.windowBackgroundColor))
+                #else
+                .background(Color(UIColor.systemBackground))
+                #endif
 
-                    // Recent Sermons
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Recent")
+                Divider()
+
+                // Scrollable Content
+                ScrollView {
+                    VStack(spacing: 24) {
+                        // Recent Sermons
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text("Recent")
+                                    .font(.title2)
+                                    .fontWeight(.semibold)
+                                Spacer()
+                                Button(action: {
+                                    showAllSermons = true
+                                }) {
+                                    Text("View All")
+                                        .font(.subheadline)
+                                        .foregroundColor(.purple)
+                                }
+                            }
+                            .padding(.horizontal)
+
+                            ForEach(sermonStore.sermons.prefix(3)) { sermon in
+                                NavigationLink(destination: SermonDetailView(sermon: sermon)) {
+                                    CompactSermonRow(sermon: sermon)
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                                .padding(.horizontal)
+                            }
+                        }
+                        .padding(.top, 16)
+
+                        // Browse Entry Point Carousel
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Browse")
                                 .font(.title2)
                                 .fontWeight(.semibold)
-                            Spacer()
-                            Button(action: {
-                                showAllSermons = true
-                            }) {
-                                Text("View All")
-                                    .font(.subheadline)
-                                    .foregroundColor(.purple)
-                            }
-                        }
-                        .padding(.horizontal)
+                                .padding(.horizontal)
 
-                        ForEach(sermonStore.sermons.prefix(3)) { sermon in
-                            NavigationLink(destination: SermonDetailView(sermon: sermon)) {
-                                CompactSermonRow(sermon: sermon)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 16) {
+                                    BrowseEntryCard(
+                                        title: "By Scripture",
+                                        color: .purple,
+                                        count: sermonStore.bookGroups.count,
+                                        imageSeed: "scripture"
+                                    ) {
+                                        showScriptureSermons = true
+                                    }
+
+                                    BrowseEntryCard(
+                                        title: "By Location",
+                                        color: .blue,
+                                        count: sermonStore.locationGroups.count,
+                                        imageSeed: "location"
+                                    ) {
+                                        showLocationSermons = true
+                                    }
+                                }
+                                .padding(.horizontal)
                             }
-                            .buttonStyle(PlainButtonStyle())
-                            .padding(.horizontal)
                         }
+
+                        // Bottom spacing to allow overscroll
+                        Spacer(minLength: 100)
                     }
 
-                    // Browse Entry Point Carousel
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Browse")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                            .padding(.horizontal)
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 16) {
-                                BrowseEntryCard(
-                                    title: "By Scripture",
-                                    icon: "book.fill",
-                                    color: .purple,
-                                    count: sermonStore.bookGroups.count,
-                                    imageSeed: "scripture"
-                                ) {
-                                    selectedTab = 2 // Switch to Browse tab
-                                }
-
-                                BrowseEntryCard(
-                                    title: "By Location",
-                                    icon: "mappin.circle.fill",
-                                    color: .blue,
-                                    count: sermonStore.locationGroups.count,
-                                    imageSeed: "location"
-                                ) {
-                                    selectedTab = 2 // Switch to Browse tab
-                                }
-                            }
-                            .padding(.horizontal)
-                        }
+                    // Scripture at bottom - appears on overscroll
+                    VStack(spacing: 8) {
+                        Text(dailyScripture)
+                            .font(.system(size: 14))
+                            .multilineTextAlignment(.center)
+                            .foregroundColor(Color(hex: "666666"))
+                            .italic()
+                            .padding(.horizontal, 24)
                     }
-
-                    Spacer(minLength: 40)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 60)
                 }
             }
+            #if os(iOS)
+            .navigationBarHidden(true)
+            #else
+            .toolbar(.hidden)
+            #endif
             .sheet(isPresented: $showAllSermons) {
                 AllSermonsSheet()
+            }
+            .sheet(isPresented: $showScriptureSermons) {
+                BrowseByCategorySheet(mode: .scripture)
+            }
+            .sheet(isPresented: $showLocationSermons) {
+                BrowseByCategorySheet(mode: .location)
             }
         }
     }
@@ -149,7 +184,6 @@ struct HomeView: View {
 // MARK: - Browse Entry Card
 struct BrowseEntryCard: View {
     let title: String
-    let icon: String
     let color: Color
     let count: Int
     let imageSeed: String
@@ -169,31 +203,23 @@ struct BrowseEntryCard: View {
                         image
                             .resizable()
                             .aspectRatio(contentMode: .fill)
-                            .frame(width: 60, height: 60)
+                            .frame(width: 80, height: 80)
                             .clipped()
                             .cornerRadius(8)
                     default:
                         Rectangle()
                             .fill(color.opacity(0.2))
-                            .frame(width: 60, height: 60)
+                            .frame(width: 80, height: 80)
                             .cornerRadius(8)
-                            .overlay(
-                                Image(systemName: icon)
-                                    .foregroundColor(color)
-                            )
                     }
                 }
 
                 // Content on right
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Image(systemName: icon)
-                            .foregroundColor(color)
-                            .font(.caption)
-                        Text(title)
-                            .font(.headline)
-                            .foregroundColor(.primary)
-                    }
+                    Text(title)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+
                     Text("\(count) \(count == 1 ? "category" : "categories")")
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -202,7 +228,7 @@ struct BrowseEntryCard: View {
                 Spacer()
             }
             .padding()
-            .frame(width: 220)
+            .frame(width: 220, height: 100)
             .background(
                 RoundedRectangle(cornerRadius: 12)
                     .fill(Color.secondary.opacity(0.05))
@@ -231,6 +257,86 @@ struct AllSermonsSheet: View {
                 .padding()
             }
             .navigationTitle("All Sermons")
+            .toolbar {
+                ToolbarItem(placement: {
+                    #if os(iOS)
+                    return .navigationBarTrailing
+                    #else
+                    return .automatic
+                    #endif
+                }()) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Browse By Category Sheet
+struct BrowseByCategorySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(SermonStore.self) private var sermonStore
+
+    enum BrowseMode {
+        case scripture
+        case location
+    }
+
+    let mode: BrowseMode
+
+    var title: String {
+        mode == .scripture ? "By Scripture" : "By Location"
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if mode == .scripture {
+                        ForEach(sermonStore.bookGroups, id: \.book) { group in
+                            VStack(alignment: .leading, spacing: 12) {
+                                // Book header
+                                Text(group.book)
+                                    .font(.title2)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.primary)
+                                    .padding(.top, 8)
+
+                                // Sermons for this book
+                                ForEach(sermonStore.sermonsForBook(group.book)) { sermon in
+                                    NavigationLink(destination: SermonDetailView(sermon: sermon)) {
+                                        CompactSermonRow(sermon: sermon)
+                                    }
+                                    .buttonStyle(PlainButtonStyle())
+                                }
+                            }
+                        }
+                    } else {
+                        ForEach(sermonStore.locationGroups, id: \.location) { group in
+                            VStack(alignment: .leading, spacing: 12) {
+                                // Location header
+                                Text(group.location)
+                                    .font(.title2)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.primary)
+                                    .padding(.top, 8)
+
+                                // Sermons for this location
+                                ForEach(sermonStore.sermonsForLocation(group.location)) { sermon in
+                                    NavigationLink(destination: SermonDetailView(sermon: sermon)) {
+                                        CompactSermonRow(sermon: sermon)
+                                    }
+                                    .buttonStyle(PlainButtonStyle())
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: {
                     #if os(iOS)
