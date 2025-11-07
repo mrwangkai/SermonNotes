@@ -84,6 +84,19 @@ struct InspiringScripture {
     }
 }
 
+// MARK: - Comment Model
+struct SermonComment: Identifiable, Codable {
+    let id: UUID
+    var text: String
+    var date: Date
+
+    init(id: UUID = UUID(), text: String, date: Date = Date()) {
+        self.id = id
+        self.text = text
+        self.date = date
+    }
+}
+
 // MARK: - Sermon Model
 struct Sermon: Identifiable, Codable {
     let id: UUID
@@ -96,6 +109,8 @@ struct Sermon: Identifiable, Codable {
     var date: Date
     var serviceDate: Date
     var reaction: String // Emoji reaction
+    var sermonLink: String // Link to sermon recording/video
+    var comments: [SermonComment] // Personal comments
 
     init(
         id: UUID = UUID(),
@@ -107,7 +122,9 @@ struct Sermon: Identifiable, Codable {
         notes: String = "",
         date: Date = Date(),
         serviceDate: Date = Date(),
-        reaction: String = ""
+        reaction: String = "",
+        sermonLink: String = "",
+        comments: [SermonComment] = []
     ) {
         self.id = id
         self.title = title
@@ -119,6 +136,8 @@ struct Sermon: Identifiable, Codable {
         self.date = date
         self.serviceDate = serviceDate
         self.reaction = reaction
+        self.sermonLink = sermonLink
+        self.comments = comments
     }
 
     /// Generate an Unsplash URL based on sermon content
