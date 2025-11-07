@@ -914,151 +914,101 @@ struct NewSermonView: View {
                             Text(message)
                                 .font(.caption)
                                 .foregroundColor(.orange)
-                        } else {
-                            Text("Tap 🔍 to search Bible Gateway for this passage")
-                                .font(.caption)
                         }
                     }
 
-                    // Location & Speaker (Combined)
+                    // Location
                     Section {
-                        VStack(alignment: .leading, spacing: 12) {
-                            // Location Row
-                            HStack(spacing: 8) {
-                                Image(systemName: "mappin.circle.fill")
-                                    .foregroundColor(.blue)
-                                    .font(.system(size: 16))
-
-                                if location.isEmpty {
-                                    Text("Location")
-                                        .foregroundColor(.secondary)
-                                } else {
-                                    Text(location)
-                                        .foregroundColor(.primary)
-
-                                    Button(action: {
-                                        location = ""
-                                    }) {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .foregroundColor(.secondary)
-                                            .font(.system(size: 14))
-                                    }
-                                    .buttonStyle(PlainButtonStyle())
-                                }
-
-                                Spacer()
-                            }
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField("Church / Location", text: $location)
+                                .textFieldStyle(.plain)
 
                             // Location tags
-                            if location.isEmpty {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 8) {
-                                        ForEach(sermonStore.recentLocations.prefix(5), id: \.self) { recentLocation in
-                                            Button(action: {
-                                                location = recentLocation
-                                            }) {
-                                                Text(recentLocation)
-                                                    .font(.subheadline)
-                                                    .padding(.horizontal, 12)
-                                                    .padding(.vertical, 6)
-                                                    .background(Color.blue.opacity(0.1))
-                                                    .foregroundColor(.blue)
-                                                    .cornerRadius(16)
-                                            }
-                                            .buttonStyle(PlainButtonStyle())
-                                        }
-
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(sermonStore.recentLocations.prefix(5), id: \.self) { recentLocation in
                                         Button(action: {
-                                            addLocationSpeakerType = .location
-                                            showAddLocationSpeaker = true
+                                            location = recentLocation
                                         }) {
-                                            HStack(spacing: 4) {
-                                                Image(systemName: "plus.circle.fill")
-                                                Text("Add new")
-                                            }
-                                            .font(.subheadline)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
-                                            .background(Color.blue.opacity(0.2))
-                                            .foregroundColor(.blue)
-                                            .cornerRadius(16)
+                                            Text(recentLocation)
+                                                .font(.subheadline)
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 6)
+                                                .background(Color.blue.opacity(0.1))
+                                                .foregroundColor(.blue)
+                                                .cornerRadius(16)
                                         }
                                         .buttonStyle(PlainButtonStyle())
                                     }
-                                }
-                            }
-
-                            Divider()
-                                .padding(.horizontal, 8)
-
-                            // Speaker Row
-                            HStack(spacing: 8) {
-                                Image(systemName: "person.fill")
-                                    .foregroundColor(.purple)
-                                    .font(.system(size: 16))
-
-                                if speaker.isEmpty {
-                                    Text("Speaker")
-                                        .foregroundColor(.secondary)
-                                } else {
-                                    Text(speaker)
-                                        .foregroundColor(.primary)
 
                                     Button(action: {
-                                        speaker = ""
+                                        addLocationSpeakerType = .location
+                                        showAddLocationSpeaker = true
                                     }) {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .foregroundColor(.secondary)
-                                            .font(.system(size: 14))
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "plus.circle.fill")
+                                            Text("Add new church")
+                                        }
+                                        .font(.subheadline)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(Color.blue.opacity(0.2))
+                                        .foregroundColor(.blue)
+                                        .cornerRadius(16)
                                     }
                                     .buttonStyle(PlainButtonStyle())
-                                }
-
-                                Spacer()
-                            }
-
-                            // Speaker tags
-                            if speaker.isEmpty {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 8) {
-                                        ForEach(sermonStore.recentSpeakers.prefix(5), id: \.self) { recentSpeaker in
-                                            Button(action: {
-                                                speaker = recentSpeaker
-                                            }) {
-                                                Text(recentSpeaker)
-                                                    .font(.subheadline)
-                                                    .padding(.horizontal, 12)
-                                                    .padding(.vertical, 6)
-                                                    .background(Color.purple.opacity(0.1))
-                                                    .foregroundColor(.purple)
-                                                    .cornerRadius(16)
-                                            }
-                                            .buttonStyle(PlainButtonStyle())
-                                        }
-
-                                        Button(action: {
-                                            addLocationSpeakerType = .speaker
-                                            showAddLocationSpeaker = true
-                                        }) {
-                                            HStack(spacing: 4) {
-                                                Image(systemName: "plus.circle.fill")
-                                                Text("Add new")
-                                            }
-                                            .font(.subheadline)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
-                                            .background(Color.purple.opacity(0.2))
-                                            .foregroundColor(.purple)
-                                            .cornerRadius(16)
-                                        }
-                                        .buttonStyle(PlainButtonStyle())
-                                    }
                                 }
                             }
                         }
-                        .padding(.vertical, 8)
                     } header: {
-                        Text("Location & Speaker")
+                        Text("Location")
+                    }
+
+                    // Speaker
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField("Pastor / Speaker", text: $speaker)
+                                .textFieldStyle(.plain)
+
+                            // Speaker tags
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(sermonStore.recentSpeakers.prefix(5), id: \.self) { recentSpeaker in
+                                        Button(action: {
+                                            speaker = recentSpeaker
+                                        }) {
+                                            Text(recentSpeaker)
+                                                .font(.subheadline)
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 6)
+                                                .background(Color.purple.opacity(0.1))
+                                                .foregroundColor(.purple)
+                                                .cornerRadius(16)
+                                        }
+                                        .buttonStyle(PlainButtonStyle())
+                                    }
+
+                                    Button(action: {
+                                        addLocationSpeakerType = .speaker
+                                        showAddLocationSpeaker = true
+                                    }) {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "plus.circle.fill")
+                                            Text("Add new pastor")
+                                        }
+                                        .font(.subheadline)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(Color.purple.opacity(0.2))
+                                        .foregroundColor(.purple)
+                                        .cornerRadius(16)
+                                    }
+                                    .buttonStyle(PlainButtonStyle())
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Speaker")
                     }
 
                     Section("Sermon Content") {
@@ -1262,11 +1212,11 @@ struct NewSermonView: View {
     }
 
     private func searchScripture() {
-        // Format scripture for URL (remove spaces, special characters)
+        // Format scripture for URL (replace spaces with +)
         let searchQuery = scripture.replacingOccurrences(of: " ", with: "+")
 
-        // Open Bible Gateway with the scripture
-        if let url = URL(string: "https://www.biblegateway.com/passage/?search=\(searchQuery)&version=NIV") {
+        // Open Bible.com with the scripture
+        if let url = URL(string: "https://www.bible.com/search/bible?q=\(searchQuery)") {
             #if os(macOS)
             NSWorkspace.shared.open(url)
             #else
