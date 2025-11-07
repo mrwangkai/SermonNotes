@@ -17,6 +17,7 @@ struct ContentView: View {
                     .tag(0)
 
                 NewSermonView(
+                    selectedTab: $selectedTab,
                     onSermonSaved: { sermon in
                         savedSermon = sermon
                         toastMessage = "Sermon saved successfully!"
@@ -62,18 +63,51 @@ struct HomeView: View {
     @State private var showAllSermons = false
     @State private var showScriptureSermons = false
     @State private var showLocationSermons = false
+    @State private var showSearchResults = false
+    @State private var searchQuery = ""
     @State private var dailyScripture: InspiringScripture = InspiringScripture.random()
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Sticky Header
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("My Sermon Notes")
                         .font(.system(size: 34, weight: .bold))
                     Text("\(sermonStore.sermons.count) sermons")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+
+                    // Search Bar
+                    HStack {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundColor(.secondary)
+                        TextField("Search sermons...", text: $searchQuery)
+                            .textFieldStyle(.plain)
+                            .onSubmit {
+                                if !searchQuery.isEmpty {
+                                    showSearchResults = true
+                                }
+                            }
+                        if !searchQuery.isEmpty {
+                            Button(action: {
+                                searchQuery = ""
+                            }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                    .padding(10)
+                    .background(Color.secondary.opacity(0.1))
+                    .cornerRadius(10)
+                    .onTapGesture {
+                        // Tapping search bar also shows results if there's a query
+                        if !searchQuery.isEmpty {
+                            showSearchResults = true
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
@@ -193,6 +227,9 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showLocationSermons) {
                 BrowseByCategorySheet(mode: .location)
+            }
+            .sheet(isPresented: $showSearchResults) {
+                SearchResultsSheet(searchQuery: $searchQuery)
             }
             .onAppear {
                 // Randomize scripture on each session
@@ -717,6 +754,8 @@ struct SpeakerDetailView: View {
 struct BrowseView: View {
     @Environment(SermonStore.self) private var sermonStore
     @State private var selectedSegment = 0
+    @State private var showSearchResults = false
+    @State private var searchQuery = ""
 
     enum BrowseMode: String, CaseIterable {
         case all = "View All"
@@ -727,6 +766,38 @@ struct BrowseView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                // Search Bar
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.secondary)
+                    TextField("Search sermons...", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                        .onSubmit {
+                            if !searchQuery.isEmpty {
+                                showSearchResults = true
+                            }
+                        }
+                    if !searchQuery.isEmpty {
+                        Button(action: {
+                            searchQuery = ""
+                        }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+                .padding(10)
+                .background(Color.secondary.opacity(0.1))
+                .cornerRadius(10)
+                .padding(.horizontal)
+                .padding(.top, 8)
+                .onTapGesture {
+                    if !searchQuery.isEmpty {
+                        showSearchResults = true
+                    }
+                }
+
                 // Segmented Control
                 Picker("Browse Mode", selection: $selectedSegment) {
                     ForEach(0..<BrowseMode.allCases.count, id: \.self) { index in
@@ -754,6 +825,9 @@ struct BrowseView: View {
                 }
             }
             .navigationTitle("Browse")
+            .sheet(isPresented: $showSearchResults) {
+                SearchResultsSheet(searchQuery: $searchQuery)
+            }
         }
     }
 
@@ -818,9 +892,97 @@ struct BrowseView: View {
 // Continuing in next part...
 import SwiftUI
 
+// MARK: - Search Results Sheet
+struct SearchResultsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(SermonStore.self) private var sermonStore
+    @Binding var searchQuery: String
+
+    var searchResults: [Sermon] {
+        sermonStore.searchSermons(query: searchQuery)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                if searchResults.isEmpty {
+                    VStack(spacing: 16) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 60))
+                            .foregroundColor(.secondary)
+                        Text("No results for \"\(searchQuery)\"")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                        Text("Try searching for different keywords")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List {
+                        Section {
+                            Text("\(searchResults.count) result\(searchResults.count == 1 ? "" : "s") for \"\(searchQuery)\"")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+
+                        ForEach(searchResults) { sermon in
+                            NavigationLink(destination: SermonDetailView(sermon: sermon)) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text(sermon.title)
+                                            .font(.headline)
+                                        Spacer()
+                                        if !sermon.reaction.isEmpty {
+                                            Text(sermon.reaction)
+                                        }
+                                    }
+
+                                    Text(sermon.scripture)
+                                        .font(.subheadline)
+                                        .foregroundColor(.purple)
+
+                                    HStack {
+                                        if !sermon.speaker.isEmpty {
+                                            Text(sermon.speaker)
+                                                .font(.caption)
+                                                .foregroundColor(.secondary)
+                                        }
+                                        if !sermon.location.isEmpty {
+                                            Text("•")
+                                                .foregroundColor(.secondary)
+                                            Text(sermon.location)
+                                                .font(.caption)
+                                                .foregroundColor(.secondary)
+                                        }
+                                        Spacer()
+                                        Text(sermon.serviceDate, style: .date)
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Search Results")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
 // MARK: - New Sermon View with Autocomplete
 struct NewSermonView: View {
-    @Environment(\.dismiss) private var dismiss
+    @Binding var selectedTab: Int
     @Environment(SermonStore.self) private var sermonStore
 
     let onSermonSaved: (Sermon) -> Void
@@ -919,13 +1081,30 @@ struct NewSermonView: View {
 
                     // Location
                     Section {
-                        VStack(alignment: .leading, spacing: 8) {
-                            TextField("Church / Location", text: $location)
-                                .textFieldStyle(.plain)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                // Show selected location as a tag if exists
+                                if !location.isEmpty {
+                                    HStack(spacing: 6) {
+                                        Text(location)
+                                        Button(action: {
+                                            location = ""
+                                        }) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .foregroundColor(.secondary)
+                                        }
+                                        .buttonStyle(PlainButtonStyle())
+                                    }
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color.blue.opacity(0.15))
+                                    .foregroundColor(.blue)
+                                    .cornerRadius(16)
+                                }
 
-                            // Location tags
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
+                                // Show recent locations only if none selected
+                                if location.isEmpty {
                                     ForEach(sermonStore.recentLocations.prefix(5), id: \.self) { recentLocation in
                                         Button(action: {
                                             location = recentLocation
@@ -940,24 +1119,24 @@ struct NewSermonView: View {
                                         }
                                         .buttonStyle(PlainButtonStyle())
                                     }
-
-                                    Button(action: {
-                                        addLocationSpeakerType = .location
-                                        showAddLocationSpeaker = true
-                                    }) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "plus.circle.fill")
-                                            Text("Add new church")
-                                        }
-                                        .font(.subheadline)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(Color.blue.opacity(0.2))
-                                        .foregroundColor(.blue)
-                                        .cornerRadius(16)
-                                    }
-                                    .buttonStyle(PlainButtonStyle())
                                 }
+
+                                Button(action: {
+                                    addLocationSpeakerType = .location
+                                    showAddLocationSpeaker = true
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "plus.circle.fill")
+                                        Text("Add new church")
+                                    }
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color.blue.opacity(0.2))
+                                    .foregroundColor(.blue)
+                                    .cornerRadius(16)
+                                }
+                                .buttonStyle(PlainButtonStyle())
                             }
                         }
                     } header: {
@@ -966,13 +1145,30 @@ struct NewSermonView: View {
 
                     // Speaker
                     Section {
-                        VStack(alignment: .leading, spacing: 8) {
-                            TextField("Pastor / Speaker", text: $speaker)
-                                .textFieldStyle(.plain)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                // Show selected speaker as a tag if exists
+                                if !speaker.isEmpty {
+                                    HStack(spacing: 6) {
+                                        Text(speaker)
+                                        Button(action: {
+                                            speaker = ""
+                                        }) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .foregroundColor(.secondary)
+                                        }
+                                        .buttonStyle(PlainButtonStyle())
+                                    }
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color.purple.opacity(0.15))
+                                    .foregroundColor(.purple)
+                                    .cornerRadius(16)
+                                }
 
-                            // Speaker tags
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
+                                // Show recent speakers only if none selected
+                                if speaker.isEmpty {
                                     ForEach(sermonStore.recentSpeakers.prefix(5), id: \.self) { recentSpeaker in
                                         Button(action: {
                                             speaker = recentSpeaker
@@ -987,24 +1183,24 @@ struct NewSermonView: View {
                                         }
                                         .buttonStyle(PlainButtonStyle())
                                     }
-
-                                    Button(action: {
-                                        addLocationSpeakerType = .speaker
-                                        showAddLocationSpeaker = true
-                                    }) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "plus.circle.fill")
-                                            Text("Add new pastor")
-                                        }
-                                        .font(.subheadline)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(Color.purple.opacity(0.2))
-                                        .foregroundColor(.purple)
-                                        .cornerRadius(16)
-                                    }
-                                    .buttonStyle(PlainButtonStyle())
                                 }
+
+                                Button(action: {
+                                    addLocationSpeakerType = .speaker
+                                    showAddLocationSpeaker = true
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "plus.circle.fill")
+                                        Text("Add new pastor")
+                                    }
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color.purple.opacity(0.2))
+                                    .foregroundColor(.purple)
+                                    .cornerRadius(16)
+                                }
+                                .buttonStyle(PlainButtonStyle())
                             }
                         }
                     } header: {
@@ -1018,29 +1214,6 @@ struct NewSermonView: View {
                         TextField("Notes", text: $notes, axis: .vertical)
                             .focused($focusedField, equals: .notes)
                             .lineLimit(5...10)
-                    }
-
-                    // Reaction Input (Text or Emoji)
-                    Section {
-                        VStack(alignment: .leading, spacing: 12) {
-                            TextField("Type a reaction or select an emoji", text: $selectedReaction)
-                                .font(.body)
-
-                            Text("Or select an emoji:")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 50))], spacing: 12) {
-                                ForEach(reactionEmojis, id: \.self) { emoji in
-                                    EmojiButton(emoji: emoji, isSelected: selectedReaction == emoji) {
-                                        selectedReaction = emoji
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.vertical, 8)
-                    } header: {
-                        Text("Reaction")
                     }
 
                     // Sermon Link
@@ -1113,6 +1286,41 @@ struct NewSermonView: View {
                         Text("Add photos of bulletin, notes, or other mementos")
                             .font(.caption)
                     }
+
+                    // Reaction (Moved to bottom)
+                    Section {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(reactionEmojis, id: \.self) { emoji in
+                                    Button(action: {
+                                        if selectedReaction == emoji {
+                                            selectedReaction = ""
+                                        } else {
+                                            selectedReaction = emoji
+                                        }
+                                    }) {
+                                        Text(emoji)
+                                            .font(.system(size: 32))
+                                            .padding(12)
+                                            .background(
+                                                selectedReaction == emoji ?
+                                                Color.purple.opacity(0.2) :
+                                                Color.secondary.opacity(0.1)
+                                            )
+                                            .cornerRadius(12)
+                                    }
+                                    .buttonStyle(PlainButtonStyle())
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Reaction")
+                    } footer: {
+                        if !selectedReaction.isEmpty {
+                            Text("Selected: \(selectedReaction)")
+                                .font(.caption)
+                        }
+                    }
                 }
 
                 // Sticky Save Button at Bottom
@@ -1149,7 +1357,7 @@ struct NewSermonView: View {
                         if hasContent {
                             showCancelConfirmation = true
                         } else {
-                            dismiss()
+                            clearFormAndGoHome()
                         }
                     }
                 }
@@ -1157,7 +1365,7 @@ struct NewSermonView: View {
             .alert("Discard Changes?", isPresented: $showCancelConfirmation) {
                 Button("Keep Editing", role: .cancel) { }
                 Button("Discard", role: .destructive) {
-                    dismiss()
+                    clearFormAndGoHome()
                 }
             } message: {
                 Text("You have unsaved changes. Are you sure you want to discard them?")
@@ -1197,7 +1405,11 @@ struct NewSermonView: View {
         // Call the completion handler with saved sermon
         onSermonSaved(sermon)
 
-        // Clear form and dismiss
+        // Clear form
+        clearForm()
+    }
+
+    private func clearForm() {
         title = ""
         scripture = ""
         location = ""
@@ -1208,7 +1420,11 @@ struct NewSermonView: View {
         serviceDate = Date()
         selectedReaction = ""
         selectedPhotos = []
-        dismiss()
+    }
+
+    private func clearFormAndGoHome() {
+        clearForm()
+        selectedTab = 0
     }
 
     private func searchScripture() {

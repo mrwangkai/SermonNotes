@@ -291,6 +291,25 @@ class SermonStore {
         return recent
     }
 
+    // MARK: - Search
+
+    /// Search sermons by query across title, scripture, outline, notes, and reaction
+    func searchSermons(query: String) -> [Sermon] {
+        guard !query.isEmpty else { return [] }
+
+        let lowercasedQuery = query.lowercased()
+        return sermons.filter { sermon in
+            sermon.title.lowercased().contains(lowercasedQuery) ||
+            sermon.scripture.lowercased().contains(lowercasedQuery) ||
+            sermon.outline.lowercased().contains(lowercasedQuery) ||
+            sermon.notes.lowercased().contains(lowercasedQuery) ||
+            sermon.reaction.lowercased().contains(lowercasedQuery) ||
+            sermon.location.lowercased().contains(lowercasedQuery) ||
+            sermon.speaker.lowercased().contains(lowercasedQuery)
+        }
+        .sorted { $0.serviceDate > $1.serviceDate }
+    }
+
     private func loadSampleData() {
         sermons = [
             Sermon(
